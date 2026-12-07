@@ -6,7 +6,7 @@
 # (a local build uses the copies beside it).
 pkgname=osctrl
 pkgver=0.7.1
-pkgrel=1
+pkgrel=2
 pkgdesc='osquery fleet manager: TLS endpoint, API, CLI and web UI, local-only by default'
 arch=('x86_64')
 url='https://github.com/jmpsec/osctrl'
@@ -16,18 +16,30 @@ makedepends=('go' 'nodejs' 'npm')
 optdepends=('osquery: the agent that enrolls with osctrl-tls')
 backup=('etc/osctrl/tls.env'
         'etc/osctrl/api.env'
-        'etc/osctrl/nginx.conf')
+        'etc/osctrl/nginx.conf'
+        'etc/osctrl/setup.env')
 _here="https://raw.githubusercontent.com/grenudi/osctrl-arch/v$pkgver-$pkgrel/packaging/arch"
-_files=(osctrl-tls.service osctrl-api.service osctrl-web.service osctrl-keys.service
+_files=(osctrl.target osctrl-tls.service osctrl-api.service osctrl-web.service osctrl-keys.service
+        osctrl-initdb.service osctrl-db.service osctrl-migrate.service osctrl-env.service
+        osctrl-enroll.service osctrl-osqueryd.service setup-db.sql setup.env
         osctrl.sysusers osctrl.tmpfiles tls.env api.env nginx.conf
         osctrl-cli-db osctrl-make-keys valkey-socket.conf)
 source=("$pkgname-$pkgver.tar.gz::https://github.com/jmpsec/osctrl/archive/refs/tags/v$pkgver.tar.gz")
 for _f in "${_files[@]}"; do source+=("$_f::$_here/$_f"); done
 sha256sums=('7221d5d8cbf54ab056384d7ee0cd1cfc95ef3421905ffc2b8079a426e5bad061'
-            '0b330ac2959bcc7af5b99ea1b717f6ebca332d4dd0a1e414197e7418a7fc5cbf'
-            '2bc25e3a24d225319cc2e2f3d4623793f708217b632490cc9360170c8efcfd61'
-            'db773b3916f2eed952ef9621028fff31e20ffc64ce8f97e65d0cf91a5f7c437c'
-            'c4c321422886220e6189e9289a5af4138b69ab52a6f9d54c26d2ed4debcf8c19'
+            '1658381a7b7c7ab17ea81e5a052f98e021be08c2aae2407dadf8a8a04c4a1812'
+            '07f993ce8c967c9d374908b268ba24d8b2ce0303f44e97d8596440e1dd23535a'
+            '045963558c037ae54fde739f690ba3e5ae8af0d785e232fe25a2438500bdd6ea'
+            'd6c62cc3b1ed564165f424c92f98aac9197032fa3913d60bc17b4b517e36e0d0'
+            '2345bf9dd4db1602f5c3f644d2a873bdf28656aae2f37f42e65a3afcc02800e4'
+            'e7c975c61f3fea65a537eddb3cca1d438ea794c7677c08dfb18ef3a1d535365f'
+            '2b0b939bc2d32bb5769f3bbfb02005e753dc97acbcc54c0efebd65faeab01f90'
+            '934486c52b5e5af9fb401351a221305ca76b4bcc2c5d7e051699be4856aa5f49'
+            'e91610bb6c85ea30ac653b170712527607ff816989d781a6fa821f2270cd3eb0'
+            '6411f0bed62fc28d0287a52072dced76de84f8e959395745aa79aa4287c67fd2'
+            '57fed726244a04baf5baaa79bf887cdddd00e1222a1cc57b80ab498091afcd9f'
+            'b55e5230e122c23d9b611820fad4abddbfeead6b85261da2fa57b998238a3c59'
+            '6b4b8835cf814b7f7f2020391bb497e0b52db60965eb1d3cd5eedd0a7903f68b'
             '68b459d4eb6646dc7c8d272f6a35dc0f51d25183cbbe54dafd4d7c5bb127dbbb'
             '0357ac5203cc4b21d81f1ebb4721fe2cefb014784ed88cc9d9d738242d24b4f3'
             '81b968e104f66acaab89a4461c375d625bf2160fe7dbcae960d935959550b7fd'
@@ -58,10 +70,10 @@ package() {
   install -dm755 "$pkgdir/usr/share/osctrl/frontend"
   cp -r frontend/dist/. "$pkgdir/usr/share/osctrl/frontend/"
   install -Dm644 -t "$pkgdir/usr/share/osctrl/data" deploy/osquery/data/*.json
-  install -Dm644 -t "$pkgdir/usr/share/osctrl" "$srcdir/valkey-socket.conf"
-  install -Dm644 -t "$pkgdir/usr/lib/systemd/system" "$srcdir"/osctrl-{tls,api,web,keys}.service
+  install -Dm644 -t "$pkgdir/usr/share/osctrl" "$srcdir/valkey-socket.conf" "$srcdir/setup-db.sql"
+  install -Dm644 -t "$pkgdir/usr/lib/systemd/system" "$srcdir"/osctrl.target "$srcdir"/osctrl-{tls,api,web,keys,initdb,db,migrate,env,enroll,osqueryd}.service
   install -Dm644 "$srcdir/osctrl.sysusers" "$pkgdir/usr/lib/sysusers.d/osctrl.conf"
   install -Dm644 "$srcdir/osctrl.tmpfiles" "$pkgdir/usr/lib/tmpfiles.d/osctrl.conf"
-  install -Dm644 -t "$pkgdir/etc/osctrl" "$srcdir/tls.env" "$srcdir/api.env" "$srcdir/nginx.conf"
+  install -Dm644 -t "$pkgdir/etc/osctrl" "$srcdir/tls.env" "$srcdir/api.env" "$srcdir/nginx.conf" "$srcdir/setup.env"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

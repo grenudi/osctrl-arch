@@ -1,0 +1,18 @@
+[Unit]
+Description=osctrl setup 5/6: enroll secret and flags for this machine's osqueryd (in /run/osctrl-enroll)
+After=osctrl-env.service
+Requires=osctrl-env.service
+PartOf=osctrl.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=osctrl
+Group=osctrl
+EnvironmentFile=/etc/osctrl/setup.env
+# made again at each start, removed at stop: nothing is left behind in /etc/osquery
+RuntimeDirectory=osctrl-enroll
+RuntimeDirectoryMode=0700
+UMask=0077
+ExecStart=/bin/sh -c '/usr/bin/osctrl-cli-db env node-actions secret --name "$OSCTRL_ENV" > /run/osctrl-enroll/osctrl.secret'
+ExecStart=/bin/sh -c '/usr/bin/osctrl-cli-db env node-actions gen-flags --name "$OSCTRL_ENV" --certificate /etc/osctrl/tls/osctrl.crt --secret /run/osctrl-enroll/osctrl.secret > /run/osctrl-enroll/osquery.flags'

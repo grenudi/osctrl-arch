@@ -1,0 +1,12 @@
+[Unit]
+Description=osctrl setup 1/6: create the PostgreSQL cluster (only if this machine has none)
+Documentation=https://wiki.archlinux.org/title/PostgreSQL#Initial_configuration
+ConditionPathExists=!/var/lib/postgres/data/PG_VERSION
+Before=postgresql.service
+
+[Service]
+Type=oneshot
+User=postgres
+Group=postgres
+# socket logins as the same system user only; TCP logins need a password (initdb's default is trust)
+ExecStart=/usr/bin/initdb --auth-local=peer --auth-host=scram-sha-256 -D /var/lib/postgres/data

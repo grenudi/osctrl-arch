@@ -11,22 +11,8 @@ Arch Linux package (also CachyOS and EndeavourOS), from a signed pacman reposito
 `pacman -Syu` keeps it current. Set up for one machine that watches itself: everything listens on
 127.0.0.1 only. A web UI at <https://localhost:8444>, osqueryd enrolled, SQL queries against your own system.
 
-**Quick start:** [add the repository](#install) → [first start](#first-start) → [check it works](#check-it-works).
+**Quick start:** [add the repository](#install) → [turn it on](#turn-it-on) → [check it works](#check-it-works).
 Copy each grey block whole, paste it, press Enter. They work in bash and fish.
-
-What you get:
-
-| Piece | What it is for | Listens |
-|---|---|---|
-| `osctrl-tls.service` | the endpoint osqueryd enrolls with and reports to | 127.0.0.1:9000 |
-| `osctrl-api.service` | the API behind the web UI and `osctrl-cli --api` | 127.0.0.1:9002 |
-| `osctrl-web.service` | its own nginx: HTTPS for osquery and the web UI | 127.0.0.1:8443 (osquery), 127.0.0.1:8444 (UI) |
-| `osctrl-keys.service` | first start only: makes the JWT secret and a self-signed certificate | — |
-| `osctrl-cli`, `osctrl-cli-db` | the operator CLI; `-db` runs it on the database with the services' settings | — |
-
-It uses Arch's own `postgresql` (all data; osctrl logs in over the local socket as system user
-`osctrl`, no password), `valkey` (cache) and `nginx` (the program; the system `nginx.service` and
-`/etc/nginx` are not touched). The three osctrl services may reach nothing but localhost.
 
 ## Install
 
@@ -44,68 +30,67 @@ sudo pacman -Sy --needed osctrl osquery
 This installs osctrl and osquery, the agent, from Arch's own repository. The package lists osquery only
 as optional: an osctrl server usually watches other machines and does not need it itself.
 
-## First start
+Installing changes nothing else: like every Arch package, it does not set up a database or start
+services by itself. That is the next step, one command.
 
-Run once, in order.
-
-The database. Only if PostgreSQL has never been set up on this machine (no `/var/lib/postgres/data/PG_VERSION`):
-
-```sh
-sudo -u postgres initdb -D /var/lib/postgres/data
-```
-
-Then, always:
+## Turn it on
 
 ```sh
-sudo systemctl enable --now postgresql valkey
-```
-```sh
-sudo -u postgres createuser osctrl
-```
-```sh
-sudo -u postgres createdb -O osctrl osctrl
+sudo systemctl enable --now osctrl.target
 ```
 
-The services:
+`osctrl.target` is the whole local osctrl as one systemd switch. Starting it runs these steps in
+order, each a unit you can read with `systemctl cat` and follow in the journal; a step already done
+is skipped, so running it again is safe:
 
-```sh
-sudo systemctl enable --now osctrl-tls osctrl-api osctrl-web
-```
+| Step | Unit | What it does |
+|---|---|---|
+| 1/6 | `osctrl-initdb.service` | creates the PostgreSQL cluster, only if this machine has none (socket logins `peer`, TCP logins need a password) |
+| — | `postgresql`, `valkey` | started (Arch's own units) |
+| 2/6 | `osctrl-db.service` | PostgreSQL role and database `osctrl`, skipped if they exist |
+| — | `osctrl-keys.service` | the JWT secret and a self-signed certificate for localhost, only if missing |
+| 3/6 | `osctrl-migrate.service` | brings the database schema up to this osctrl version |
+| — | `osctrl-tls`, `osctrl-api`, `osctrl-web` | the services (table below) |
+| 4/6 | `osctrl-env.service` | the osquery environment `local` for this machine, skipped if it exists |
+| 5/6 | `osctrl-enroll.service` | the enroll secret (mode 600) and osquery flags, in `/run/osctrl-enroll` |
+| 6/6 | `osctrl-osqueryd.service` | osqueryd for this machine, enrolled with osctrl; skipped without osquery |
 
-An environment for this machine:
+The environment's name and address are in `/etc/osctrl/setup.env`. This machine's osqueryd is a
+unit of osctrl's own: the system `osqueryd.service` and `/etc/osquery` are left as they are.
+Enabled, the target comes back at every boot.
 
-```sh
-sudo -u osctrl osctrl-cli-db env add --name local --hostname localhost:8443 --certificate /etc/osctrl/tls/osctrl.crt
-```
-
-The admin user. It asks for the password without showing it (the command gets it on its line, so it
-is briefly visible to `ps` on this machine):
+Then the admin user, once. It asks for the password without showing it (the command gets it on its
+line, so it is briefly visible to `ps` on this machine):
 
 ```sh
 sudo -u osctrl osctrl-cli-db user add --admin --username admin --fullname admin --environment local --password "$(systemd-ask-password 'osctrl admin password:')"
 ```
 
-osquery: the enroll secret (mode 600, never printed) and the flags that point it at osctrl:
-
-```sh
-sudo -u osctrl osctrl-cli-db env node-actions secret --name local | sudo install -m600 /dev/stdin /etc/osquery/osctrl.secret
-```
-```sh
-sudo -u osctrl osctrl-cli-db env node-actions gen-flags --name local --certificate /etc/osctrl/tls/osctrl.crt --secret /etc/osquery/osctrl.secret | sudo install -m644 /dev/stdin /etc/osquery/osquery.flags
-```
-```sh
-sudo systemctl enable --now osqueryd
-```
+Without a prompt (a script, `-y` style): put the password in place of `"$(systemd-ask-password …)"`.
 
 Open <https://localhost:8444>, accept the self-signed certificate, log in as `admin`. This machine is
 listed under Nodes within a minute; run a query on it from there.
 
+What runs:
+
+| Service | What it is for | Listens |
+|---|---|---|
+| `osctrl-tls.service` | the endpoint osqueryd enrolls with and reports to | 127.0.0.1:9000 |
+| `osctrl-api.service` | the API behind the web UI and `osctrl-cli --api` | 127.0.0.1:9002 |
+| `osctrl-web.service` | its own nginx: HTTPS for osquery and the web UI | 127.0.0.1:8443 (osquery), 127.0.0.1:8444 (UI) |
+| `osctrl-osqueryd.service` | this machine's osquery agent | — |
+| `osctrl-cli`, `osctrl-cli-db` | the operator CLI; `-db` runs it on the database with the services' settings | — |
+
+It uses Arch's own `postgresql` (all data; osctrl logs in over the local socket as system user
+`osctrl`, no password), `valkey` (cache) and `nginx` (the program; the system `nginx.service` and
+`/etc/nginx` are not touched). The osctrl services may reach nothing but localhost.
+
 ## Check it works
 
-All five say `active`:
+Every step and service, green or skipped:
 
 ```sh
-systemctl is-active osctrl-tls osctrl-api osctrl-web osqueryd postgresql
+systemctl list-dependencies osctrl.target
 ```
 
 This machine is enrolled (its hostname is listed):
@@ -116,8 +101,7 @@ sudo -u osctrl osctrl-cli-db node list
 
 ## Update
 
-Comes with the rest of the system. Back the database up first when osctrl's version changes
-(a new osctrl migrates the database when it starts):
+Comes with the rest of the system. Back the database up first when osctrl's version changes:
 
 ```sh
 sudo -u postgres pg_dump osctrl > ~/osctrl-$(date +%F).sql
@@ -125,39 +109,58 @@ sudo -u postgres pg_dump osctrl > ~/osctrl-$(date +%F).sql
 ```sh
 sudo pacman -Syu
 ```
+
+Then restart, which brings the schema up to the new version first:
+
 ```sh
-sudo systemctl restart osctrl-tls osctrl-api osctrl-web
+sudo systemctl restart osctrl.target
+```
+
+## Turn it off
+
+The reverse of [turn it on](#turn-it-on): stops osqueryd, the osctrl services and the setup steps,
+removes the enrollment files, and no longer starts at boot. PostgreSQL and valkey keep running;
+the data stays, so turning it on again picks up where it was.
+
+```sh
+sudo systemctl disable --now osctrl.target
 ```
 
 ## Uninstall
 
-```sh
-sudo systemctl disable --now osqueryd osctrl-web osctrl-api osctrl-tls
-```
+After [turn it off](#turn-it-off):
+
 ```sh
 sudo pacman -Rns osctrl
 ```
 
-The data stays in PostgreSQL; to remove it too:
+The data stays. To remove it too, each line undoes one step of turning it on, and none can be undone:
 
-```sh
-sudo -u postgres dropdb osctrl
-```
+| Undoes | Command |
+|---|---|
+| 2/6, the database and everything in it | `sudo -u postgres dropdb osctrl && sudo -u postgres dropuser osctrl` |
+| the keys and settings (pacman keeps changed settings as `.pacsave`) | `sudo rm -r /etc/osctrl` |
+| 6/6, osqueryd's own state | `sudo rm -r /var/lib/osctrl-osquery` |
+
+Step 1/6, the PostgreSQL cluster, stays: other programs on the machine may use it.
 
 ## Troubleshooting
 
-- A service is not `active`: `journalctl -u osctrl-tls -u osctrl-api -u osctrl-web -e`
-- The machine does not show up: `journalctl -u osqueryd -e`. "Failed enrollment request" means
-  osqueryd cannot reach `https://localhost:8443` or the secret in `/etc/osquery/osctrl.secret` is not the
-  environment's: run the two osquery blocks of [first start](#first-start) again, then
-  `sudo systemctl restart osqueryd`.
+- A step or service failed: `systemctl list-dependencies osctrl.target` shows which;
+  `journalctl -u 'osctrl*' -e` says why.
+- The machine does not show up: `journalctl -u osctrl-osqueryd -e`. "Failed enrollment request" means
+  osqueryd cannot reach `https://localhost:8443`, or the environment was recreated:
+  `sudo systemctl restart osctrl-enroll osctrl-osqueryd`.
+- Enrolled twice: if the system `osqueryd.service` was pointed at osctrl by hand earlier, turn it off:
+  `sudo systemctl disable --now osqueryd`.
 - A query run with `osctrl-cli-db` can take up to two minutes to reach osqueryd; from the web UI it is immediate.
 
 ## Hardening (recommended)
 
-If `pg_hba.conf` still says `trust` (anyone on the machine can log in to postgres as anyone, no
-password), make socket logins `peer` and TCP logins need a password. Afterwards use
-`sudo -u postgres psql`. The old file is kept as `pg_hba.conf.trust-backup`.
+PostgreSQL clusters made before (by hand, not by step 1/6) often still say `trust` in `pg_hba.conf`:
+anyone on the machine can log in to postgres as anyone, no password. Make socket logins `peer` and TCP
+logins need a password. Afterwards use `sudo -u postgres psql`. The old file is kept as
+`pg_hba.conf.trust-backup`.
 
 ```sh
 sudo sed -i.trust-backup -E 's/^(local[[:space:]].*[[:space:]])trust[[:space:]]*$/\1peer/; s/^(host[[:space:]].*[[:space:]])trust[[:space:]]*$/\1scram-sha-256/' /var/lib/postgres/data/pg_hba.conf
@@ -178,25 +181,25 @@ sudo sed -i 's|^REDIS_CONNECTION_STRING=.*|REDIS_CONNECTION_STRING=unix:///run/v
 sudo systemctl daemon-reload
 ```
 ```sh
-sudo systemctl restart valkey osctrl-tls osctrl-api
+sudo systemctl restart valkey osctrl.target
 ```
 
 ## Operate
 
-- State: `systemctl status osctrl-tls osctrl-api osctrl-web osqueryd postgresql valkey`
-- Logs: `journalctl -u osctrl-tls -u osctrl-api -u osctrl-web -u osqueryd -e`
+- State: `systemctl list-dependencies osctrl.target`, `systemctl status 'osctrl*'`
+- Logs: `journalctl -u 'osctrl*' -e`
 - CLI: `sudo -u osctrl osctrl-cli-db node list`, `… env list`, `… user list`
 - Database: `sudo -u postgres psql osctrl`; back it up before an upgrade: `sudo -u postgres pg_dump osctrl > osctrl-$(date +%F).sql`
-- Settings: `/etc/osctrl/tls.env`, `/etc/osctrl/api.env`, `/etc/osctrl/nginx.conf` (kept on upgrade), then restart the service.
-- Secrets: `/etc/osctrl/jwt.env` (root, 600), `/etc/osctrl/tls/osctrl.key` (osctrl, 600), `/etc/osquery/osctrl.secret` (root, 600).
+- Settings: `/etc/osctrl/tls.env`, `/etc/osctrl/api.env`, `/etc/osctrl/nginx.conf`, `/etc/osctrl/setup.env` (kept on upgrade), then `sudo systemctl restart osctrl.target`.
+- Secrets: `/etc/osctrl/jwt.env` (root, 600), `/etc/osctrl/tls/osctrl.key` (osctrl, 600), `/run/osctrl-enroll/osctrl.secret` (osctrl, 600).
 
 ## How it is made
 
 - [`packaging/arch/PKGBUILD`](packaging/arch/PKGBUILD) builds osctrl-tls, osctrl-api, osctrl-cli and
   the web UI from the upstream release tag; the files beside it are the units and settings.
-- **CI** builds it in a clean Arch container and proves it there end to end
-  ([`packaging/test/smoke.sh`](packaging/test/smoke.sh)): install, services up, osqueryd enrolled,
-  a query answered.
+- **CI** builds it in a clean Arch container and proves it end to end in another, booted with systemd
+  ([`packaging/test/smoke.sh`](packaging/test/smoke.sh)): install, turn on, osqueryd enrolled,
+  a query answered, turn off, on again, uninstall.
 - **Upstream watch**: once a day, a newer jmpsec/osctrl release becomes a branch with the new
   `pkgver`, is built and proven by CI, and only then proposed as a pull request.
 - **Release**: merging a change to the package tags `v$pkgver-$pkgrel` and attaches the PKGBUILD.
