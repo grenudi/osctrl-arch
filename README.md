@@ -1,8 +1,18 @@
-# osctrl-arch
+# osctrl-arch — osctrl for Arch Linux
+
+[![CI](https://github.com/grenudi/osctrl-arch/actions/workflows/ci.yml/badge.svg)](https://github.com/grenudi/osctrl-arch/actions/workflows/ci.yml)
+[![Package repository](https://github.com/grenudi/osctrl-arch/actions/workflows/repos.yml/badge.svg)](https://github.com/grenudi/osctrl-arch/actions/workflows/repos.yml)
+[![Release](https://img.shields.io/github/v/release/grenudi/osctrl-arch?label=package)](https://github.com/grenudi/osctrl-arch/releases/latest)
+[![Upstream](https://img.shields.io/github/v/release/jmpsec/osctrl?label=upstream%20osctrl)](https://github.com/jmpsec/osctrl/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 [osctrl](https://github.com/jmpsec/osctrl) — fleet management for [osquery](https://osquery.io) — as an
-Arch Linux package, from a signed pacman repository, so `pacman -Syu` keeps it current. Set up for one
-machine that watches itself: everything listens on 127.0.0.1 only.
+Arch Linux package (also CachyOS, EndeavourOS, Manjaro), from a signed pacman repository, so
+`pacman -Syu` keeps it current. Set up for one machine that watches itself: everything listens on
+127.0.0.1 only. A web UI at <https://localhost:8444>, osqueryd enrolled, SQL queries against your own system.
+
+**Quick start:** [add the repository](#install) → [first start](#first-start) → [check it works](#check-it-works).
+Every grey block below is one command: copy it, paste it, press Enter. They work in bash and fish.
 
 What you get:
 
@@ -31,13 +41,23 @@ printf '[osctrl]\nServer = https://grenudi.github.io/osctrl-arch/arch/$arch\nSig
 sudo pacman -Sy osctrl
 ```
 
-You also need osquery, the agent, from Arch's own repository: `sudo pacman -S osquery`.
+And osquery, the agent, from Arch's own repository:
+
+```sh
+sudo pacman -S --needed osquery
+```
 
 ## First start
 
-Run once, in order. Each block is one command.
+Run once, in order.
 
-The database (if postgres is new: `sudo -u postgres initdb -D /var/lib/postgres/data` first):
+The database. Only if PostgreSQL has never been set up on this machine (no `/var/lib/postgres/data/PG_VERSION`):
+
+```sh
+sudo -u postgres initdb -D /var/lib/postgres/data
+```
+
+Then, always:
 
 ```sh
 sudo systemctl enable --now postgresql valkey
@@ -61,11 +81,11 @@ An environment for this machine:
 sudo -u osctrl osctrl-cli-db env add --name local --hostname localhost:8443 --certificate /etc/osctrl/tls/osctrl.crt
 ```
 
-The admin user. You type the password; it is passed to the command on its line, briefly visible
-to `ps` on this machine (fish shown; in bash use `read -rsp 'osctrl admin password: ' pw`):
+The admin user. It asks for the password without showing it (the command gets it on its line, so it
+is briefly visible to `ps` on this machine):
 
-```fish
-read -s -P 'osctrl admin password: ' pw; and sudo -u osctrl osctrl-cli-db user add --admin --username admin --fullname admin --environment local --password "$pw"; set -e pw
+```sh
+sudo -u osctrl osctrl-cli-db user add --admin --username admin --fullname admin --environment local --password "$(systemd-ask-password 'osctrl admin password:')"
 ```
 
 osquery: the enroll secret (mode 600, never printed) and the flags that point it at osctrl:
@@ -82,6 +102,59 @@ sudo systemctl enable --now osqueryd
 
 Open <https://localhost:8444>, accept the self-signed certificate, log in as `admin`. This machine is
 listed under Nodes within a minute; run a query on it from there.
+
+## Check it works
+
+All five say `active`:
+
+```sh
+systemctl is-active osctrl-tls osctrl-api osctrl-web osqueryd postgresql
+```
+
+This machine is enrolled (its hostname is listed):
+
+```sh
+sudo -u osctrl osctrl-cli-db node list
+```
+
+## Update
+
+Comes with the rest of the system. Back the database up first when osctrl's version changes
+(a new osctrl migrates the database when it starts):
+
+```sh
+sudo -u postgres pg_dump osctrl > ~/osctrl-$(date +%F).sql
+```
+```sh
+sudo pacman -Syu
+```
+```sh
+sudo systemctl restart osctrl-tls osctrl-api osctrl-web
+```
+
+## Uninstall
+
+```sh
+sudo systemctl disable --now osqueryd osctrl-web osctrl-api osctrl-tls
+```
+```sh
+sudo pacman -Rns osctrl
+```
+
+The data stays in PostgreSQL; to remove it too:
+
+```sh
+sudo -u postgres dropdb osctrl
+```
+
+## Troubleshooting
+
+- A service is not `active`: `journalctl -u osctrl-tls -u osctrl-api -u osctrl-web -e`
+- The machine does not show up: `journalctl -u osqueryd -e`. "Failed enrollment request" means
+  osqueryd cannot reach `https://localhost:8443` or the secret in `/etc/osquery/osctrl.secret` is not the
+  environment's: run the two osquery blocks of [first start](#first-start) again, then
+  `sudo systemctl restart osqueryd`.
+- A query run with `osctrl-cli-db` can take up to two minutes to reach osqueryd; from the web UI it is immediate.
 
 ## Hardening (recommended)
 
@@ -137,8 +210,8 @@ sudo systemctl restart valkey osctrl-tls osctrl-api
 
 ## How this repository was set up
 
-The steps, in order, done by hand for this repository. They are the specification for the
-conveyor's coming `init-repo` command (Rust), which will do them for any package.
+The steps, in order, done for this repository. They were the specification for the conveyor's
+`init-repo` command ([v1.4.0](https://github.com/linux-package-distribution-oco/conveyor)), which now does them for any package; step 8 was its first use.
 
 1. Create the public repository: `gh repo create grenudi/osctrl-arch --public --description …`.
 2. Give the empty repository its first commit on `main` (a README through the contents API), so
