@@ -27,8 +27,8 @@ out="$(bash -euo pipefail -c "$snippet" < <(yes) 2>&1)" || { echo "$out" | tail 
 [ "$(have)" = "$latest" ] || { echo "$out" | tail -15 >&2; fail "after the snippet expected $latest, got '$(have)'"; }
 ok "the snippet installs osctrl $latest from the repository"
 
-pacman -Si osctrl | grep -q "^Repository *: osctrl-arch" || fail "osctrl does not come from the osctrl-arch repository"
+pacman -Si osctrl | grep -q "^Repository *: osctrl$" || fail "osctrl does not come from the osctrl repository"
 pacman -Syu --noconfirm >/dev/null 2>&1
 [ "$(have)" = "$latest" ] || fail "a system update changed the version: '$(have)'"
-ok "a system update (pacman -Syu) leaves it at $latest, from the osctrl-arch repository"
+ok "a system update (pacman -Syu) leaves it at $latest, from the osctrl repository"
 echo "PASS: the README's pacman repository snippet"
