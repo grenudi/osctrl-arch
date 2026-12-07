@@ -38,14 +38,11 @@ curl -fsSL https://grenudi.github.io/osctrl-arch/key.asc -o /tmp/osctrl-arch-rep
 sudo pacman-key --add /tmp/osctrl-arch-repo.asc
 sudo pacman-key --lsign-key B56544700E568C00613D8C329ACDD0882B1B1821
 printf '[osctrl]\nServer = https://grenudi.github.io/osctrl-arch/arch/$arch\nSigLevel = Required\n' | sudo tee -a /etc/pacman.conf
-sudo pacman -Sy osctrl
+sudo pacman -Sy --needed osctrl osquery
 ```
 
-And osquery, the agent, from Arch's own repository:
-
-```sh
-sudo pacman -S --needed osquery
-```
+This installs osctrl and osquery, the agent, from Arch's own repository. The package lists osquery only
+as optional: an osctrl server usually watches other machines and does not need it itself.
 
 ## First start
 
