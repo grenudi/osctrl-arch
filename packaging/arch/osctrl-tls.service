@@ -1,7 +1,8 @@
 [Unit]
 Description=osctrl-tls (osquery remote API endpoint, behind osctrl-web on 127.0.0.1:8443)
 Documentation=https://github.com/jmpsec/osctrl
-After=network.target postgresql.service valkey.service osctrl-keys.service
+PartOf=osctrl.target
+After=network.target postgresql.service valkey.service osctrl-keys.service osctrl-migrate.service
 Requires=postgresql.service valkey.service osctrl-keys.service
 
 [Service]
@@ -28,6 +29,3 @@ ProtectControlGroups=yes
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 LockPersonality=yes
 StateDirectory=osctrl
-
-[Install]
-WantedBy=multi-user.target

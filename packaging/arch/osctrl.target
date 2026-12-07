@@ -1,0 +1,15 @@
+# The whole local osctrl, as one switch.
+#   on:  systemctl enable --now osctrl.target
+#   off: systemctl disable --now osctrl.target
+# Starting it runs each setup step in order; a step already done is skipped (or, for the database
+# schema and the osquery enrollment files, simply done again). Stopping it stops the osctrl services
+# and this machine's osqueryd; postgresql and valkey keep running, the data stays.
+[Unit]
+Description=osctrl: the local fleet manager, set up and running
+Documentation=https://github.com/grenudi/osctrl-arch
+Requires=osctrl-db.service osctrl-migrate.service osctrl-tls.service osctrl-api.service osctrl-web.service osctrl-env.service osctrl-enroll.service
+Wants=osctrl-initdb.service osctrl-keys.service osctrl-osqueryd.service
+After=osctrl-db.service osctrl-migrate.service osctrl-tls.service osctrl-api.service osctrl-web.service osctrl-env.service osctrl-enroll.service osctrl-osqueryd.service
+
+[Install]
+WantedBy=multi-user.target

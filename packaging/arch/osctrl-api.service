@@ -1,7 +1,8 @@
 [Unit]
 Description=osctrl-api (REST API for the web UI and CLI, behind osctrl-web on 127.0.0.1:8444)
 Documentation=https://github.com/jmpsec/osctrl
-After=network.target postgresql.service valkey.service osctrl-keys.service osctrl-tls.service
+PartOf=osctrl.target
+After=network.target postgresql.service valkey.service osctrl-keys.service osctrl-tls.service osctrl-migrate.service
 Requires=postgresql.service valkey.service osctrl-keys.service
 
 [Service]
@@ -29,6 +30,3 @@ ProtectControlGroups=yes
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 LockPersonality=yes
 StateDirectory=osctrl
-
-[Install]
-WantedBy=multi-user.target

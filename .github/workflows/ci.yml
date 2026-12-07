@@ -1,8 +1,8 @@
 name: CI
 
 # Builds the package from this tree's PKGBUILD (the files beside it, not the tag's) in a clean Arch
-# container, then proves it end to end there: packaging/test/smoke.sh installs it with osquery,
-# starts postgres, valkey and the three osctrl services, enrolls osqueryd and has a query answered.
+# container, then proves it end to end in another one booted with systemd: packaging/test/smoke.sh
+# installs it with osquery, starts osctrl.target, enrolls osqueryd, has a query answered, undoes it.
 # The upstream watch calls this on its bump branch before it opens a pull request.
 
 on:
@@ -38,8 +38,12 @@ jobs:
             sudo -Hu builder bash -euo pipefail -c "cd ~/b && makepkg -s --noconfirm"
             cp /home/builder/b/osctrl-[0-9]*.pkg.tar.zst /out/'
           ls -l out
-      - name: Prove it, in a clean Arch container
-        run: docker run --rm -v "$PWD/packaging/test:/t:ro" -v "$PWD/out:/p:ro" archlinux:latest bash /t/smoke.sh /p/$(cd out && ls osctrl-[0-9]*.pkg.tar.zst)
+      - name: Prove it, in a clean Arch container with systemd running
+        run: |
+          id=$(docker run -d --privileged --cgroupns=private --tmpfs /run --tmpfs /tmp \
+                 -v "$PWD/packaging/test:/t:ro" -v "$PWD/out:/p:ro" archlinux:latest /usr/lib/systemd/systemd)
+          trap 'docker rm -f "$id" >/dev/null' EXIT
+          docker exec "$id" bash /t/smoke.sh /p/$(cd out && ls osctrl-[0-9]*.pkg.tar.zst)
       - uses: actions/upload-artifact@v7
         with:
           name: osctrl-package

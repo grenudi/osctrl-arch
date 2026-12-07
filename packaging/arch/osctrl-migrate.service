@@ -1,0 +1,13 @@
+[Unit]
+Description=osctrl setup 3/6: bring the database schema up to this osctrl version
+After=osctrl-db.service valkey.service
+Requires=osctrl-db.service
+Before=osctrl-tls.service osctrl-api.service
+PartOf=osctrl.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=osctrl
+Group=osctrl
+ExecStart=/usr/bin/osctrl-cli-db migrate

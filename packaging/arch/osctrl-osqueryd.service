@@ -1,0 +1,23 @@
+[Unit]
+Description=osctrl setup 6/6: osqueryd for this machine, enrolled with the local osctrl
+Documentation=https://osquery.readthedocs.io/en/stable/deployment/remote/
+# osquery is optional: without it this step is skipped
+ConditionPathExists=/usr/bin/osqueryd
+After=osctrl-enroll.service osctrl-web.service
+Requires=osctrl-enroll.service
+PartOf=osctrl.target
+
+[Service]
+# its own flags, database, pid file and extensions socket: the system osqueryd.service and
+# /etc/osquery are left as they are
+StateDirectory=osctrl-osquery
+StateDirectoryMode=0700
+RuntimeDirectory=osctrl-osqueryd
+ExecStart=/usr/bin/osqueryd --flagfile /run/osctrl-enroll/osquery.flags \
+  --database_path /var/lib/osctrl-osquery/osquery.db \
+  --pidfile /run/osctrl-osqueryd/osqueryd.pid \
+  --extensions_socket /run/osctrl-osqueryd/osquery.em
+Restart=on-failure
+KillMode=control-group
+TimeoutStopSec=15
+CPUQuota=20%

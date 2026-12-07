@@ -1,0 +1,15 @@
+[Unit]
+Description=osctrl setup 4/6: the osquery environment for this machine (skipped if it exists)
+After=osctrl-migrate.service osctrl-keys.service
+Requires=osctrl-migrate.service
+PartOf=osctrl.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=osctrl
+Group=osctrl
+# OSCTRL_ENV, OSCTRL_HOSTNAME
+EnvironmentFile=/etc/osctrl/setup.env
+ExecCondition=/bin/sh -c '! /usr/bin/osctrl-cli-db env show --name "$OSCTRL_ENV" >/dev/null 2>&1'
+ExecStart=/usr/bin/osctrl-cli-db env add --name ${OSCTRL_ENV} --hostname ${OSCTRL_HOSTNAME} --certificate /etc/osctrl/tls/osctrl.crt
