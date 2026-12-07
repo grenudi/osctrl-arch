@@ -1,0 +1,3 @@
+u osctrl - "osctrl services" /var/lib/osctrl
+# reach valkey's unix socket (mode 770, group valkey)
+m osctrl valkey

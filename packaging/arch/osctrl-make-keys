@@ -1,0 +1,11 @@
+#!/bin/sh
+# First start only (osctrl-keys.service): make the JWT secret and the self-signed TLS certificate.
+# Each is made only if missing; neither is printed.
+set -eu
+umask 077
+test -e /etc/osctrl/jwt.env || printf 'JWT_SECRET=%s\n' "$(openssl rand -hex 32)" > /etc/osctrl/jwt.env
+test -e /etc/osctrl/tls/osctrl.key || openssl req -x509 -newkey rsa:4096 -sha256 -days 3650 -nodes -quiet \
+  -keyout /etc/osctrl/tls/osctrl.key -out /etc/osctrl/tls/osctrl.crt \
+  -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1'
+chown osctrl:osctrl /etc/osctrl/tls/osctrl.key
+chmod 644 /etc/osctrl/tls/osctrl.crt

@@ -1,0 +1,7 @@
+#!/bin/sh
+# osctrl-cli straight on the database, with the same settings as osctrl-tls.
+# Run as the osctrl user:  sudo -u osctrl osctrl-cli-db env list
+set -a
+. /etc/osctrl/tls.env
+set +a
+exec /usr/bin/osctrl-cli --db "$@"

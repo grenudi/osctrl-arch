@@ -1,0 +1,34 @@
+[Unit]
+Description=osctrl-api (REST API for the web UI and CLI, behind osctrl-web on 127.0.0.1:8444)
+Documentation=https://github.com/jmpsec/osctrl
+After=network.target postgresql.service valkey.service osctrl-keys.service osctrl-tls.service
+Requires=postgresql.service valkey.service osctrl-keys.service
+
+[Service]
+Type=simple
+User=osctrl
+Group=osctrl
+WorkingDirectory=/usr/share/osctrl
+EnvironmentFile=/etc/osctrl/api.env
+# JWT_SECRET, generated at install, root-only (mode 600)
+EnvironmentFile=/etc/osctrl/jwt.env
+ExecStart=/usr/bin/osctrl-api
+Restart=on-failure
+RestartSec=10
+
+IPAddressDeny=any
+IPAddressAllow=localhost
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=yes
+StateDirectory=osctrl
+
+[Install]
+WantedBy=multi-user.target

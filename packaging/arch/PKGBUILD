@@ -1,0 +1,67 @@
+# Maintainer: grenudi
+# The package of https://github.com/grenudi/osctrl-arch, published as a signed pacman repository by
+# the package conveyor (https://github.com/linux-package-distribution-oco/conveyor).
+# pkgver follows jmpsec/osctrl releases (.github/workflows/upstream.yml); the release tag of this
+# repository is v$pkgver-$pkgrel, and the files beside this PKGBUILD are fetched at that tag
+# (a local build uses the copies beside it).
+pkgname=osctrl
+pkgver=0.7.1
+pkgrel=1
+pkgdesc='osquery fleet manager: TLS endpoint, API, CLI and web UI, local-only by default'
+arch=('x86_64')
+url='https://github.com/jmpsec/osctrl'
+license=('MIT')
+depends=('glibc' 'nginx' 'postgresql' 'valkey' 'openssl')
+makedepends=('go' 'nodejs' 'npm')
+optdepends=('osquery: the agent that enrolls with osctrl-tls')
+backup=('etc/osctrl/tls.env'
+        'etc/osctrl/api.env'
+        'etc/osctrl/nginx.conf')
+_here="https://raw.githubusercontent.com/grenudi/osctrl-arch/v$pkgver-$pkgrel/packaging/arch"
+_files=(osctrl-tls.service osctrl-api.service osctrl-web.service osctrl-keys.service
+        osctrl.sysusers osctrl.tmpfiles tls.env api.env nginx.conf
+        osctrl-cli-db osctrl-make-keys valkey-socket.conf)
+source=("$pkgname-$pkgver.tar.gz::https://github.com/jmpsec/osctrl/archive/refs/tags/v$pkgver.tar.gz")
+for _f in "${_files[@]}"; do source+=("$_f::$_here/$_f"); done
+sha256sums=('7221d5d8cbf54ab056384d7ee0cd1cfc95ef3421905ffc2b8079a426e5bad061'
+            '0b330ac2959bcc7af5b99ea1b717f6ebca332d4dd0a1e414197e7418a7fc5cbf'
+            '2bc25e3a24d225319cc2e2f3d4623793f708217b632490cc9360170c8efcfd61'
+            'db773b3916f2eed952ef9621028fff31e20ffc64ce8f97e65d0cf91a5f7c437c'
+            'c4c321422886220e6189e9289a5af4138b69ab52a6f9d54c26d2ed4debcf8c19'
+            '68b459d4eb6646dc7c8d272f6a35dc0f51d25183cbbe54dafd4d7c5bb127dbbb'
+            '0357ac5203cc4b21d81f1ebb4721fe2cefb014784ed88cc9d9d738242d24b4f3'
+            '81b968e104f66acaab89a4461c375d625bf2160fe7dbcae960d935959550b7fd'
+            '493a59021710faf41dbcaac0efc82807800e6b4a7272668720ce6f2a02af9549'
+            'beac29e6ae272ad74a590ab18c2d11d406c261ff95d2ae01a18d10aed873aae4'
+            '4efac5114c2fe2f1cecf844ae840f0f514d80b65d3ab71a4d165714cfc10497d'
+            '77d43dfc850cc50f4b3f9df037e460e932246ec9519e70df5a77948044a887f1'
+            'a5f843b18a89a247f77056382ab1a358623e885b9b1af648a9ae699b2c290bb6')
+
+build() {
+  cd "$pkgname-$pkgver"
+  export CGO_CPPFLAGS="$CPPFLAGS" CGO_CFLAGS="$CFLAGS" CGO_CXXFLAGS="$CXXFLAGS" CGO_LDFLAGS="$LDFLAGS"
+  export GOFLAGS='-buildmode=pie -trimpath -mod=readonly -modcacherw'
+  local ld="-linkmode=external -X main.buildCommit=v$pkgver -X main.buildDate=$(date -u -d "@${SOURCE_DATE_EPOCH:-0}" +%Y-%m-%dT%H:%M:%SZ)"
+  go build -ldflags "$ld" -o bin/osctrl-tls ./cmd/tls
+  go build -ldflags "$ld" -o bin/osctrl-api ./cmd/api
+  go build -ldflags "$ld" -o bin/osctrl-cli ./cmd/cli
+  cd frontend
+  npm ci --no-audit --no-fund
+  npm run build
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  install -Dm755 -t "$pkgdir/usr/bin" bin/osctrl-tls bin/osctrl-api bin/osctrl-cli
+  install -Dm755 "$srcdir/osctrl-cli-db" "$pkgdir/usr/bin/osctrl-cli-db"
+  install -Dm755 "$srcdir/osctrl-make-keys" "$pkgdir/usr/lib/osctrl/make-keys"
+  install -dm755 "$pkgdir/usr/share/osctrl/frontend"
+  cp -r frontend/dist/. "$pkgdir/usr/share/osctrl/frontend/"
+  install -Dm644 -t "$pkgdir/usr/share/osctrl/data" deploy/osquery/data/*.json
+  install -Dm644 -t "$pkgdir/usr/share/osctrl" "$srcdir/valkey-socket.conf"
+  install -Dm644 -t "$pkgdir/usr/lib/systemd/system" "$srcdir"/osctrl-{tls,api,web,keys}.service
+  install -Dm644 "$srcdir/osctrl.sysusers" "$pkgdir/usr/lib/sysusers.d/osctrl.conf"
+  install -Dm644 "$srcdir/osctrl.tmpfiles" "$pkgdir/usr/lib/tmpfiles.d/osctrl.conf"
+  install -Dm644 -t "$pkgdir/etc/osctrl" "$srcdir/tls.env" "$srcdir/api.env" "$srcdir/nginx.conf"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
