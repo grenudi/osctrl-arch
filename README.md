@@ -207,6 +207,10 @@ sudo systemctl restart valkey osctrl.target
   [package conveyor](https://github.com/linux-package-distribution-oco/conveyor) builds the release,
   signs it with the repository key (a CI secret), deploys to GitHub Pages only if every signature
   verifies, then runs the snippet above on a clean Arch system.
+- **Release packages**: after each release the conveyor's `arch-release.yml` builds the release's
+  PKGBUILD in a clean Arch container and attaches the unsigned package, with its sha256 in
+  `arch-packages.sha256`, to the release, for the shared repository `[grenudi]`
+  ([grenudi/arch-repository](https://github.com/grenudi/arch-repository)) to take, sign and serve.
 
 ## How this repository was set up
 

@@ -1,0 +1,54 @@
+name: Release packages
+
+# After each release (or by hand), its packages built from the release's own PKGBUILD in a clean Arch
+# container, listed with their sha256 in arch-packages.sha256 and attached to the release, unsigned.
+# The shared repository [grenudi] (grenudi/arch-repository) takes them from there, signs and serves
+# them. Building and attaching live in the package conveyor (arch-release.yml); this repository keeps
+# no key for it. The Package repository workflow keeps serving [osctrl] from this repository's own
+# pages until the author retires it.
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag whose packages to attach (default is the latest release)
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-packages
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    name: which release?
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - name: The newest release, or the one asked for
+        id: tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${INPUT_TAG:-$(gh release view -R "$GITHUB_REPOSITORY" --json tagName -q .tagName)}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "release tag: $tag"
+
+  attach:
+    name: the package conveyor
+    needs: tag
+    if: needs.tag.outputs.tag != ''
+    permissions:
+      contents: write
+    uses: linux-package-distribution-oco/conveyor/.github/workflows/arch-release.yml@v1
+    with:
+      tag: ${{ needs.tag.outputs.tag }}
