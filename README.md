@@ -7,12 +7,12 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 [osctrl](https://github.com/jmpsec/osctrl) — fleet management for [osquery](https://osquery.io) — as an
-Arch Linux package (also CachyOS, EndeavourOS, Manjaro), from a signed pacman repository, so
+Arch Linux package (also CachyOS and EndeavourOS), from a signed pacman repository, so
 `pacman -Syu` keeps it current. Set up for one machine that watches itself: everything listens on
 127.0.0.1 only. A web UI at <https://localhost:8444>, osqueryd enrolled, SQL queries against your own system.
 
 **Quick start:** [add the repository](#install) → [first start](#first-start) → [check it works](#check-it-works).
-Every grey block below is one command: copy it, paste it, press Enter. They work in bash and fish.
+Copy each grey block whole, paste it, press Enter. They work in bash and fish.
 
 What you get:
 
