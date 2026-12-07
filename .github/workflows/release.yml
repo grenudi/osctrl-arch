@@ -1,0 +1,36 @@
+name: Release
+
+# A merged change to the package becomes a release: the tag v$pkgver-$pkgrel at that commit, with
+# the PKGBUILD attached (the conveyor builds from the release's own PKGBUILD, which fetches the
+# files beside it at this tag). A push that did not change pkgver or pkgrel releases nothing.
+# The Package repository workflow follows this one and publishes the release.
+
+on:
+  push:
+    branches: [main]
+    paths: ['packaging/arch/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tag and release this version, if it is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ver="$(sed -n 's/^pkgver=//p' packaging/arch/PKGBUILD)"
+          rel="$(sed -n 's/^pkgrel=//p' packaging/arch/PKGBUILD)"
+          tag="v$ver-$rel"
+          if gh release view "$tag" >/dev/null 2>&1; then echo "$tag is already released"; exit 0; fi
+          gh release create "$tag" packaging/arch/PKGBUILD --target "$GITHUB_SHA" --title "osctrl $ver-$rel" \
+            --notes "osctrl $ver (upstream: https://github.com/jmpsec/osctrl/releases/tag/v$ver), package release $rel."

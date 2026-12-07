@@ -1,0 +1,84 @@
+name: Upstream watch
+
+# Once a day: is there a newer jmpsec/osctrl release than our pkgver? If so, a branch
+# upstream/osctrl-VERSION moves pkgver to it (pkgrel 1, new checksum), CI builds and proves it, and
+# only then a pull request is opened. Merging it releases and publishes the new package; nothing
+# reaches pacman -Syu without that merge (a new osctrl migrates the database at start).
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upstream-watch
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    name: newer upstream release?
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    outputs:
+      branch: ${{ steps.bump.outputs.branch }}
+      version: ${{ steps.bump.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Move pkgver to the newest upstream release, on a branch of its own
+        id: bump
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          new="$(gh release view -R jmpsec/osctrl --json tagName -q .tagName | sed 's/^v//')"
+          cur="$(sed -n 's/^pkgver=//p' packaging/arch/PKGBUILD)"
+          echo "upstream $new, packaged $cur"
+          [ "$new" != "$cur" ] && [ "$(printf '%s\n%s\n' "$cur" "$new" | sort -V | tail -n1)" = "$new" ] || { echo "nothing newer"; exit 0; }
+          branch="upstream/osctrl-$new"
+          git ls-remote --exit-code --heads origin "$branch" >/dev/null && { echo "$branch is already proposed"; exit 0; }
+          docker run --rm -e NEW="$new" -v "$PWD/packaging/arch:/arch" archlinux:latest bash -euo pipefail -c '
+            pacman -Syu --noconfirm --needed pacman-contrib sudo >/dev/null
+            useradd -m builder && cp -r /arch /home/builder/a && chown -R builder: /home/builder/a
+            sudo -Hu builder bash -euo pipefail -c "cd ~/a && sed -i \"s/^pkgver=.*/pkgver=$NEW/; s/^pkgrel=.*/pkgrel=1/\" PKGBUILD && updpkgsums"
+            cp /home/builder/a/PKGBUILD /arch/PKGBUILD'
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git add packaging/arch/PKGBUILD
+          git commit -m "osctrl $new"
+          git push origin "$branch"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          echo "version=$new" >> "$GITHUB_OUTPUT"
+
+  prove:
+    name: build and prove it
+    needs: bump
+    if: needs.bump.outputs.branch != ''
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.bump.outputs.branch }}
+
+  propose:
+    name: open the pull request
+    needs: [bump, prove]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ needs.bump.outputs.branch }}
+          VERSION: ${{ needs.bump.outputs.version }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh pr create -R "$GITHUB_REPOSITORY" --head "$BRANCH" --base main --title "osctrl $VERSION" --body \
+            "jmpsec/osctrl released v$VERSION: https://github.com/jmpsec/osctrl/releases/tag/v$VERSION
+
+          Built and proven in a clean Arch container (install, services up, osqueryd enrolled, a query answered): $RUN
+
+          Merging releases v$VERSION-1 and publishes it to the pacman repository. Read the upstream release notes first: a new osctrl migrates the database when it starts."

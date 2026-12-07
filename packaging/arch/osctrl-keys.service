@@ -1,0 +1,9 @@
+[Unit]
+Description=osctrl: make the JWT secret and TLS certificate on first start
+ConditionPathExists=|!/etc/osctrl/jwt.env
+ConditionPathExists=|!/etc/osctrl/tls/osctrl.key
+Before=osctrl-tls.service osctrl-api.service osctrl-web.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/osctrl/make-keys

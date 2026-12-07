@@ -1,0 +1,3 @@
+d /etc/osctrl 0755 root root -
+d /etc/osctrl/tls 0750 root osctrl -
+d /var/lib/osctrl 0750 osctrl osctrl -
