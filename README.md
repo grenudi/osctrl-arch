@@ -27,7 +27,7 @@ Add the repository once, then updates come with the rest of your system:
 curl -fsSL https://grenudi.github.io/osctrl-arch/key.asc -o /tmp/osctrl-arch-repo.asc
 sudo pacman-key --add /tmp/osctrl-arch-repo.asc
 sudo pacman-key --lsign-key B56544700E568C00613D8C329ACDD0882B1B1821
-printf '[osctrl-arch]\nServer = https://grenudi.github.io/osctrl-arch/arch/$arch\nSigLevel = Required\n' | sudo tee -a /etc/pacman.conf
+printf '[osctrl]\nServer = https://grenudi.github.io/osctrl-arch/arch/$arch\nSigLevel = Required\n' | sudo tee -a /etc/pacman.conf
 sudo pacman -Sy osctrl
 ```
 
