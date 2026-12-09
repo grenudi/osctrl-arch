@@ -4,7 +4,6 @@
 [![Package repository](https://github.com/grenudi/osctrl-arch/actions/workflows/repos.yml/badge.svg)](https://github.com/grenudi/osctrl-arch/actions/workflows/repos.yml)
 [![Release](https://img.shields.io/github/v/release/grenudi/osctrl-arch?label=package)](https://github.com/grenudi/osctrl-arch/releases/latest)
 [![Upstream](https://img.shields.io/github/v/release/jmpsec/osctrl?label=upstream%20osctrl)](https://github.com/jmpsec/osctrl/releases/latest)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 [osctrl](https://github.com/jmpsec/osctrl) — fleet management for [osquery](https://osquery.io) — as an
 Arch Linux package (also CachyOS and EndeavourOS), from a signed pacman repository, so
