@@ -210,6 +210,8 @@ sudo systemctl restart valkey osctrl.target
   PKGBUILD in a clean Arch container and attaches the unsigned package, with its sha256 in
   `arch-packages.sha256`, to the release, for the shared repository `[grenudi]`
   ([grenudi/arch-repository](https://github.com/grenudi/arch-repository)) to take, sign and serve.
+- **Upstream**: what was posted to jmpsec/osctrl about this work is logged in
+  [`actions-taken/`](actions-taken/README.md).
 
 ## How this repository was set up
 
