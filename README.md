@@ -212,6 +212,9 @@ sudo systemctl restart valkey osctrl.target
   ([grenudi/arch-repository](https://github.com/grenudi/arch-repository)) to take, sign and serve.
 - **Upstream**: what was posted to jmpsec/osctrl about this work is logged in
   [`actions-taken/`](actions-taken/README.md).
+- **Research and contributions**: what was learned checking osctrl's own packages, and what was decided, is in
+  [`research/`](research/README.md); the changes offered to jmpsec/osctrl, as patches with where each
+  stands, are in [`contributions/`](contributions/README.md).
 
 ## How this repository was set up
 
